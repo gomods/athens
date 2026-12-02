@@ -637,6 +637,11 @@ ShutdownTimeout = 60
         # Env override: ATHENS_AZURE_ACCOUNT_KEY
         AccountKey = ""
 
+        # SAS token to use with the storage account, as an alternative to
+        # AccountKey. Ignored if AccountKey or ManagedIdentityResourceId is set.
+        # Env override: ATHENS_AZURE_SAS_TOKEN
+        SASToken = ""
+
         # Managed Identity Resource Id to use with the storage account
         # Env override: ATHENS_AZURE_MANAGED_IDENTITY_RESOURCE_ID
         ManagedIdentityResourceId = ""

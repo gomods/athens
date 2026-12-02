@@ -360,7 +360,7 @@ This driver uses [Azure Blob Storage](https://azure.microsoft.com/services/stora
 It assumes that you already have the following:
 
 - [An Azure storage account](https://docs.microsoft.com/azure/storage/common/storage-account-overview?toc=%2fazure%2fstorage%2fblobs%2ftoc.json)
-- [The credentials (storage account key)](https://docs.microsoft.com/rest/api/storageservices/authorize-with-shared-key)  
+- [The credentials (storage account key or a SAS token)](https://docs.microsoft.com/rest/api/storageservices/authorize-with-shared-key)  
 - A container (to store blobs)
 
 
@@ -379,6 +379,13 @@ It assumes that you already have the following:
             # Account Key to use with the storage account
             # Env override: ATHENS_AZURE_ACCOUNT_KEY
             AccountKey = "MY_AZURE_BLOB_ACCOUNT_KEY"
+
+            # SAS token to use with the storage account, as an alternative to
+            # AccountKey. The token must grant the permissions Athens needs on
+            # the container (read, write, create, delete, list). If AccountKey
+            # or ManagedIdentityResourceId is also set, the SAS token is ignored.
+            # Env override: ATHENS_AZURE_SAS_TOKEN
+            SASToken = "MY_AZURE_BLOB_SAS_TOKEN"
 
             # Managed Identity Resource Id to use with the storage account
             # Env override: ATHENS_AZURE_MANAGED_IDENTITY_RESOURCE_ID
