@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/Azure/azure-pipeline-go/pipeline"
@@ -29,7 +30,7 @@ const (
 	TokenRefreshTolerance = 5 * time.Minute
 )
 
-func newBlobStoreClient(accountURL *url.URL, accountName, accountKey, credScope, managedIdentityResourceID, containerName string) (*azureBlobStoreClient, error) {
+func newBlobStoreClient(accountURL *url.URL, accountName, accountKey, sasToken, credScope, managedIdentityResourceID, containerName string) (*azureBlobStoreClient, error) {
 	const op errors.Op = "azureblob.newBlobStoreClient"
 	var pipe pipeline.Pipeline
 	if managedIdentityResourceID != "" {
@@ -71,6 +72,12 @@ func newBlobStoreClient(accountURL *url.URL, accountName, accountKey, credScope,
 		}
 		pipe = azblob.NewPipeline(cred, azblob.PipelineOptions{})
 	}
+	if pipe == nil && sasToken != "" {
+		// A SAS token carries its own authorization in the URL query string,
+		// so requests are sent with an anonymous credential.
+		accountURL = WithSASToken(accountURL, sasToken)
+		pipe = azblob.NewPipeline(azblob.NewAnonymousCredential(), azblob.PipelineOptions{})
+	}
 	serviceURL := azblob.NewServiceURL(*accountURL, pipe)
 	// rules on container names:
 	// https://docs.microsoft.com/en-us/rest/api/storageservices/naming-and-referencing-containers--blobs--and-metadata#container-names
@@ -79,6 +86,15 @@ func newBlobStoreClient(accountURL *url.URL, accountName, accountKey, credScope,
 	containerURL := serviceURL.NewContainerURL(containerName)
 	cl := &azureBlobStoreClient{containerURL: &containerURL}
 	return cl, nil
+}
+
+// WithSASToken returns a copy of accountURL that carries the given
+// shared access signature (SAS) token as its query string. A leading "?"
+// on the token is accepted and ignored.
+func WithSASToken(accountURL *url.URL, sasToken string) *url.URL {
+	u := *accountURL
+	u.RawQuery = strings.TrimPrefix(sasToken, "?")
+	return &u
 }
 
 // Storage implements (github.com/gomods/athens/pkg/storage).Saver and
@@ -95,10 +111,10 @@ func New(conf *config.AzureBlobConfig, timeout time.Duration) (*Storage, error) 
 	if err != nil {
 		return nil, errors.E(op, err)
 	}
-	if conf.AccountKey == "" && (conf.ManagedIdentityResourceID == "" || conf.CredentialScope == "") {
-		return nil, errors.E(op, "either account key or managed identity resource id and storage resource must be set")
+	if conf.AccountKey == "" && conf.SASToken == "" && (conf.ManagedIdentityResourceID == "" || conf.CredentialScope == "") {
+		return nil, errors.E(op, "either account key, sas token or managed identity resource id and storage resource must be set")
 	}
-	cl, err := newBlobStoreClient(u, conf.AccountName, conf.AccountKey, conf.CredentialScope, conf.ManagedIdentityResourceID, conf.ContainerName)
+	cl, err := newBlobStoreClient(u, conf.AccountName, conf.AccountKey, conf.SASToken, conf.CredentialScope, conf.ManagedIdentityResourceID, conf.ContainerName)
 	if err != nil {
 		return nil, errors.E(op, err)
 	}
