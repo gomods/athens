@@ -89,7 +89,7 @@ The currently supported modifiers are
 * `^1.2.3` will enable all patch and minor versions from 1.2.3 and above (e.g. 1.2.4, 1.3.0 and 1.4.5)
   * Formally, `1.x.y` where `x >= 2` and `y >= 3`
 
-* `<1.2.3` will enable all versions lower than 1.2.3 (e.g. 1.2.2, 1.0.0 and 0.58.9)
-  * Formally, `x.y.z` where `x <= 1`, `y < = 2` and `z < 3`
+* `<1.2.3` will enable all versions strictly lower than 1.2.3 (e.g. 1.2.2, 1.0.0 and 0.58.9), but not 1.2.3 itself
+  * Formally, `x.y.z` where `(x, y, z)` sorts before `(1, 2, 3)`
 
 This kind of modifiers will work only if a three parts semantic version is specified. For example, `~4.5.6` will work while `~4.5` won't.

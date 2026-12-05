@@ -198,7 +198,7 @@ func initFromConfig(filePath string) (*Filter, error) {
 // - v1.2.3 enables v1.2.3.
 // - ~1.2.3: enables 1.2.x  which are at least 1.2.3.
 // - ^1.2.3: enables 1.x.x which are at least 1.2.3.
-// - <1.2.3: enables everything lower than 1.2.3 includes 1.2.2 and 0.58.9 as well.
+// - <1.2.3: enables everything strictly lower than 1.2.3, including 1.2.2 and 0.58.9 as well, but not 1.2.3 itself.
 func matches(version, qualifier string) bool {
 	if len(qualifier) < 2 || len(version) < 1 {
 		return false
@@ -252,7 +252,7 @@ func matches(version, qualifier string) bool {
 		if v[0] == q[0] && v[1] < q[1] {
 			return true
 		}
-		if v[0] == q[0] && v[1] == q[1] && v[2] <= q[2] {
+		if v[0] == q[0] && v[1] == q[1] && v[2] < q[2] {
 			return true
 		}
 		return false
