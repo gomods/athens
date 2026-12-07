@@ -222,6 +222,19 @@ After this you can pass your credentials inside `config.toml` file.  If the acce
             # Env override: AWS_ENDPOINT
             Endpoint = ""
 
+            # Optional CDN or custom-domain base URL (for example an R2 Custom Domain
+            # or CloudFront distribution) used for unsigned GETs of module artifacts.
+            # Athens falls back to the S3 API on CDN misses and errors. Existence
+            # checks, uploads, listings, deletes, and storage verification use S3.
+            # Env override: ATHENS_S3_CDN_ENDPOINT
+            CDNEndpoint = ""
+
+            # Optional Cache-Control metadata header set on uploaded module objects
+            # (.info, .mod, .zip), for example "public, max-age=31536000, immutable".
+            # Leave empty to omit the Cache-Control header on upload.
+            # Env override: ATHENS_S3_CACHE_CONTROL
+            CacheControl = ""
+
 ### Explicit server-side encryption headers
 
 Buckets can require encryption headers on each upload, even when default encryption
@@ -247,6 +260,42 @@ sends no encryption headers and relies on the bucket's encryption configuration.
 No bucket or KMS key is created or modified by these settings. The uploading
 identity must have permission to use the selected KMS key; see the
 [AWS SSE-KMS documentation](https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html).
+
+### CDN or custom-domain read endpoint and object Cache-Control
+
+Set `CDNEndpoint` (environment variable `ATHENS_S3_CDN_ENDPOINT`) to the base URL
+of a CDN or custom domain serving the bucket, such as a Cloudflare R2 custom
+domain or a CloudFront distribution. Athens tries an unsigned GET there for
+each `.info`, `.mod`, and `.zip` read. A successful CDN read saves a signed S3
+request. Athens tries the signed S3 endpoint if it cannot get a successful
+CDN response, including a cached `404` or `403`. It waits up to five seconds
+for CDN response headers, or less if `Timeout` is shorter. Once a successful
+response starts streaming, a read error interrupts that transfer. While the
+CDN is unavailable or caches a miss, the extra request can add latency and
+S3 traffic. Existence checks, uploads, listings, deletes, and `-verify-storage`
+use the S3 API directly.
+
+Set `CacheControl` (environment variable `ATHENS_S3_CACHE_CONTROL`) to attach
+`Cache-Control` metadata to new `.info`, `.mod`, and `.zip` uploads, including
+multipart uploads. Existing objects keep their metadata. Use a long lifetime
+such as `public, max-age=31536000, immutable` only for public artifacts that you
+can treat as immutable.
+
+- A public custom domain can serve artifacts directly to anyone with the
+  object URL, outside Athens' authentication. For private artifacts, use a
+  read endpoint restricted to Athens or leave `CDNEndpoint` empty.
+  See [R2 public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/).
+- Cache eligibility and expiration depend on the CDN's rules. Cloudflare
+  includes `.zip` in its default cacheable extensions. Add a cache rule for
+  `.info` and `.mod` if you want to cache them too.
+  See [Cloudflare's default cache behavior](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/#default-cached-file-extensions).
+- A cached artifact can remain visible after a deletion or replacement in S3.
+  This includes versions removed by `-verify-storage -purge`. Invalidate the
+  affected URLs when a deletion or repair needs to take effect immediately.
+  Keep the error cache TTL short to limit the time Athens falls back to S3
+  after an object becomes available.
+  See [R2 cache consistency](https://developers.cloudflare.com/r2/reference/consistency/#caching)
+  and [CloudFront error caching](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/custom-error-pages-expiration.html).
 
 ## Minio
 

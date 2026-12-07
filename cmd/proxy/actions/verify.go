@@ -33,7 +33,17 @@ func RunVerify(conf *config.Config, purge bool, out io.Writer) error {
 	const op errors.Op = "actions.RunVerify"
 
 	client := &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport)}
-	store, err := GetStorage(conf.StorageType, conf.Storage, conf.TimeoutDuration(), client)
+	storageConfig := conf.Storage
+	if conf.StorageType == "s3" && storageConfig != nil && storageConfig.S3 != nil {
+		// Verify the same S3 objects that purge can delete. Cached ZIPs may
+		// still contain an older version of the bytes at the same key.
+		origin := *storageConfig.S3
+		origin.CDNEndpoint = ""
+		originStorage := *storageConfig
+		originStorage.S3 = &origin
+		storageConfig = &originStorage
+	}
+	store, err := GetStorage(conf.StorageType, storageConfig, conf.TimeoutDuration(), client)
 	if err != nil {
 		return errors.E(op, err)
 	}
