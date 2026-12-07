@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,7 +13,34 @@ import (
 	"github.com/gomods/athens/pkg/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
+
+func TestAppPreservesHTTPServerSpanName(t *testing.T) {
+	c, err := config.Load("")
+	require.NoError(t, err)
+	c.TraceExporter = ""
+
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(provider)
+	t.Cleanup(func() {
+		otel.SetTracerProvider(previous)
+		require.NoError(t, provider.Shutdown(context.Background()))
+	})
+
+	handler, cleanup, err := App(log.NoOpLogger(), c)
+	require.NoError(t, err)
+	t.Cleanup(cleanup)
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/healthz", nil))
+
+	spans := recorder.Ended()
+	require.Len(t, spans, 1)
+	assert.Equal(t, "proxy", spans[0].Name())
+}
 
 func TestAppReturnsCleanup(t *testing.T) {
 	l := log.NoOpLogger()
