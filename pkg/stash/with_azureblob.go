@@ -24,8 +24,8 @@ import (
 func WithAzureBlobLock(conf *config.AzureBlobConfig, timeout time.Duration, checker storage.Checker) (Wrapper, error) {
 	const op errors.Op = "stash.WithAzureBlobLock"
 
-	if conf.AccountKey == "" && (conf.ManagedIdentityResourceID == "" || conf.CredentialScope == "") {
-		return nil, errors.E(op, "either account key or managed identity resource id and storage resource must be set")
+	if conf.AccountKey == "" && conf.SASToken == "" && (conf.ManagedIdentityResourceID == "" || conf.CredentialScope == "") {
+		return nil, errors.E(op, "either account key, sas token or managed identity resource id and storage resource must be set")
 	}
 	accountURL, err := url.Parse(fmt.Sprintf("https://%s.blob.core.windows.net", conf.AccountName))
 	if err != nil {
@@ -37,6 +37,10 @@ func WithAzureBlobLock(conf *config.AzureBlobConfig, timeout time.Duration, chec
 		if err != nil {
 			return nil, errors.E(op, err)
 		}
+	}
+	if cred == nil && conf.ManagedIdentityResourceID == "" && conf.SASToken != "" {
+		accountURL = azureblob.WithSASToken(accountURL, conf.SASToken)
+		cred = azblob.NewAnonymousCredential()
 	}
 	if conf.ManagedIdentityResourceID != "" {
 		msiCred, err := azidentity.NewManagedIdentityCredential(&azidentity.ManagedIdentityCredentialOptions{

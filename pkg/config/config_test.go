@@ -253,6 +253,7 @@ func TestParseExampleConfig(t *testing.T) {
 		AzureBlob: &AzureBlobConfig{
 			AccountName:               "MY_AZURE_BLOB_ACCOUNT_NAME",
 			AccountKey:                "",
+			SASToken:                  "",
 			ManagedIdentityResourceID: "",
 			CredentialScope:           "",
 			ContainerName:             "MY_AZURE_BLOB_CONTAINER_NAME",
