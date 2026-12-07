@@ -77,9 +77,12 @@ func (s *s3Lock) Stash(ctx context.Context, mod, ver string) (newVer string, err
 	defer span.End()
 
 	key := s3LockPrefix + config.FmtModVer(mod, ver)
-	etag, err := s.acquire(ctx, key)
+	etag, err := s.acquire(ctx, key, mod, ver)
 	if err != nil {
 		return ver, errors.E(op, err)
+	}
+	if etag == "" {
+		return ver, nil
 	}
 	defer func() {
 		const op errors.Op = "s3lock.Release"
@@ -102,15 +105,27 @@ func (s *s3Lock) Stash(ctx context.Context, mod, ver string) (newVer string, err
 	return newVer, nil
 }
 
-// acquire polls until this instance holds the lock object at key, returning its ETag.
-func (s *s3Lock) acquire(ctx context.Context, key string) (string, error) {
+// acquire returns the lock object's ETag, or an empty ETag when the complete module is cached.
+func (s *s3Lock) acquire(ctx context.Context, key, mod, ver string) (string, error) {
 	const op errors.Op = "s3lock.acquire"
 	ctx, span := observ.StartSpan(ctx, op.String())
 	defer span.End()
 	tctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	for range s.maxRetries {
+	for attempt := range s.maxRetries {
+		if attempt > 0 {
+			// The previous attempt encountered a lock holder. Serve a complete
+			// cached version without acquiring the lock again.
+			exists, err := s.checker.Exists(tctx, mod, ver)
+			if err != nil {
+				return "", errors.E(op, err)
+			}
+			if exists {
+				span.AddEvent("module cache ready")
+				return "", nil
+			}
+		}
 		etag, err := s.tryAcquire(tctx, key)
 		if err != nil {
 			return "", errors.E(op, err)
