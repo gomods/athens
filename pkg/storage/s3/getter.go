@@ -154,6 +154,7 @@ func (s *Storage) openFromCDN(ctx context.Context, path string) (storage.SizeRea
 
 type cdnResponseBody struct {
 	io.ReadCloser
+
 	cancel context.CancelFunc
 }
 
