@@ -150,7 +150,10 @@ func App(logger *log.Logger, conf *config.Config) (http.Handler, func(), error) 
 		return nil, cleanup, fmt.Errorf("adding proxy routes: %w", err)
 	}
 
-	h := otelhttp.NewHandler(r, Service)
+	// Preserve the span name used by existing trace queries.
+	h := otelhttp.NewHandler(r, Service, otelhttp.WithSpanNameFormatter(func(operation string, _ *http.Request) string {
+		return operation
+	}))
 
 	return h, cleanup, nil
 }
