@@ -196,17 +196,29 @@ func TestCDNEndpointReadsAndChecks(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
-		if r.Method == http.MethodHead {
-			w.WriteHeader(http.StatusOK)
-			return
-		}
+		assert.Equal(t, http.MethodGet, r.Method)
 		_, _ = io.WriteString(w, body)
 	}))
 	defer cdnServer.Close()
 
 	s3Server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected S3 API call when CDNEndpoint is configured: %s %s", r.Method, r.URL)
-		w.WriteHeader(http.StatusInternalServerError)
+		assert.True(t, strings.HasPrefix(r.Header.Get("Authorization"), "AWS4-HMAC-SHA256 "))
+		if strings.Contains(r.URL.Path, "broken") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		_, exists := objects[strings.TrimPrefix(r.URL.Path, "/test-bucket")]
+		if r.Method == http.MethodHead {
+			if !exists {
+				w.WriteHeader(http.StatusNotFound)
+			}
+			return
+		}
+		if exists {
+			t.Errorf("unexpected origin GET for a CDN hit: %s", r.URL)
+		}
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = io.WriteString(w, "<Error><Code>NoSuchKey</Code></Error>")
 	}))
 	defer s3Server.Close()
 
@@ -275,10 +287,10 @@ func TestCDNEndpointReadsAndChecks(t *testing.T) {
 	_, err = backend.Zip(t.Context(), mod, "v9.9.9")
 	require.True(t, errors.IsNotFoundErr(err), "expected NotFound error, got %v", err)
 
-	// Upstream 5xx propagates an error with exists=false rather than a false NotFound.
+	// Preserve signed S3 error handling for Exists and for the read fallback.
 	exists, err = backend.Exists(t.Context(), "example.com/broken", "v1.0.0")
 	require.Error(t, err)
-	assert.False(t, exists)
+	assert.True(t, exists)
 
 	_, err = backend.Info(t.Context(), "example.com/broken", "v1.0.0")
 	require.Error(t, err)

@@ -629,9 +629,9 @@ ShutdownTimeout = 60
         Endpoint = ""
 
         # Optional CDN or custom-domain base URL (for example an R2 Custom Domain
-        # or CloudFront distribution) used for unsigned HTTP GET and HEAD reads
-        # of module artifacts (.info, .mod, .zip), while keeping S3 API operations
-        # (uploads, listings, and deletes) on Endpoint.
+        # or CloudFront distribution) used for unsigned GETs of module artifacts.
+        # Athens falls back to the S3 API on CDN misses and errors. Existence
+        # checks, uploads, listings, deletes, and storage verification use S3.
         # Env override: ATHENS_S3_CDN_ENDPOINT
         CDNEndpoint = ""
 
