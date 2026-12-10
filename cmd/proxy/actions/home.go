@@ -129,6 +129,7 @@ func proxyHomeHandler(c *config.Config) http.HandlerFunc {
 		if err != nil {
 			lggr.SystemErr(err)
 			w.WriteHeader(http.StatusInternalServerError)
+			return
 		}
 
 		w.Header().Set("Content-Type", "text/html")
