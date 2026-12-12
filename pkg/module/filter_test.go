@@ -182,6 +182,22 @@ func (t *FilterTests) Test_versionFilterLess() {
 	r.Equal(Include, f.Rule("github.com/a/b", "v2.3.39"))
 	r.Equal(Include, f.Rule("github.com/a/b", "v2.2.45"))
 	r.Equal(Exclude, f.Rule("github.com/a/b", "v2.4.1"))
+	// the boundary version itself is not lower than the boundary
+	r.Equal(Exclude, f.Rule("github.com/a/b", "v2.3.40"))
+	r.Equal(Exclude, f.Rule("github.com/a/b", "v2.3.41"))
+}
+
+func (t *FilterTests) Test_versionFilterLessFromFile() {
+	r := t.Require()
+	filterFile := tempFilterFile(t.T())
+	defer os.Remove(filterFile)
+
+	r.NoError(os.WriteFile(filterFile, []byte("- rsc.io/quote <v1.5.1\n"), 0o644))
+	f, err := NewFilter(filterFile)
+	r.NoError(err)
+	r.Equal(Exclude, f.Rule("rsc.io/quote", "v1.5.0"))
+	r.Equal(Include, f.Rule("rsc.io/quote", "v1.5.1"))
+	r.Equal(Include, f.Rule("rsc.io/quote", "v1.5.2"))
 }
 
 func (t *FilterTests) Test_versionFilterRobust() {
