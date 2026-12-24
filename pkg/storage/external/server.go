@@ -77,8 +77,11 @@ func NewServer(strg storage.Backend) http.Handler {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-		err = r.ParseMultipartForm(zip.MaxZipFile + zip.MaxGoMod)
+		// The multipart body carries a module zip (up to zip.MaxZipFile), a go.mod
+		// (up to zip.MaxGoMod), and small form overhead; maxMemory only controls
+		// how much of the form is held in memory before parts spill to disk.
+		r.Body = http.MaxBytesReader(w, r.Body, zip.MaxZipFile+zip.MaxGoMod+(1<<20))
+		err = r.ParseMultipartForm(32 << 20)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
