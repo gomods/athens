@@ -20,7 +20,9 @@ func (s *storageImpl) Catalog(ctx context.Context, token string, pageSize int) (
 	res := make([]paths.AllPathParams, 0)
 	count := pageSize
 	for count > 0 {
-		loo, err := s.minioCore.ListObjectsV2(s.bucketName, "", token, false, "", 0, "")
+		// The token is an object key rather than a continuation token issued by
+		// the server, so it must be passed as startAfter.
+		loo, err := s.minioCore.ListObjectsV2(s.bucketName, "", "", false, "", 0, token)
 		if err != nil {
 			return nil, "", errors.E(op, err)
 		}
