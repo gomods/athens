@@ -58,7 +58,7 @@ func (s *storageImpl) Catalog(ctx context.Context, token string, pageSize int) (
 				return nil
 			}
 
-			if fromVersion != "" && version <= fromVersion { // we must skip same version
+			if module == fromModule && version <= fromVersion {
 				return nil
 			}
 
