@@ -360,8 +360,10 @@ This driver uses [Azure Blob Storage](https://azure.microsoft.com/services/stora
 It assumes that you already have the following:
 
 - [An Azure storage account](https://docs.microsoft.com/azure/storage/common/storage-account-overview?toc=%2fazure%2fstorage%2fblobs%2ftoc.json)
-- [The credentials (storage account key)](https://docs.microsoft.com/rest/api/storageservices/authorize-with-shared-key)  
+- [The credentials (storage account key)](https://docs.microsoft.com/rest/api/storageservices/authorize-with-shared-key), a managed identity, or neither
 - A container (to store blobs)
+
+When neither `AccountKey` nor `ManagedIdentityResourceId` is set, Athens authenticates with `DefaultAzureCredential`. That covers AKS workload identity (`AZURE_FEDERATED_TOKEN_FILE`), managed identity, environment credentials, and a local `az login`. `CredentialScope` defaults to `https://storage.azure.com/.default`. A configured account key or managed identity is unchanged.
 
 
 ##### Configuration:
@@ -385,8 +387,8 @@ It assumes that you already have the following:
             ManagedIdentityResourceId = "MY_AZURE_MANAGED_IDENTITY_RESOURCE_ID"
 
             # Storage Resource to use with the storage account
-            # Env override: ATHENS_AZURE_STORAGE_RESOURCE
-            StorageResource = "MY_AZURE_STORAGE_RESOURCE"
+            # Env override: ATHENS_AZURE_CREDENTIAL_SCOPE
+            CredentialScope = "https://storage.azure.com/.default"
 
             # Name of container in the blob storage
             # Env override: ATHENS_AZURE_CONTAINER_NAME

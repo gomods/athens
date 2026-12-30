@@ -614,7 +614,10 @@ ShutdownTimeout = 60
         # Env override: ATHENS_AZURE_MANAGED_IDENTITY_RESOURCE_ID
         ManagedIdentityResourceId = ""
 
-        # Storage Resource to use with the storage account
+        # Scope requested for a token credential. Empty uses
+        # https://storage.azure.com/.default. When neither AccountKey nor
+        # ManagedIdentityResourceId is set, Athens uses DefaultAzureCredential,
+        # which covers workload identity, managed identity, and `az login`.
         # Env override: ATHENS_AZURE_CREDENTIAL_SCOPE
         CredentialScope = ""
 
