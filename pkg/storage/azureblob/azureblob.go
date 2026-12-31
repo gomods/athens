@@ -30,9 +30,10 @@ const (
 func newBlobStoreClient(accountURL *url.URL, accountName, accountKey, credScope, managedIdentityResourceID, containerName string) (*azureBlobStoreClient, error) {
 	const op errors.Op = "azureblob.newBlobStoreClient"
 	var pipe pipeline.Pipeline
-	if accountKey == "" {
-		// A configured managed identity keeps its own credential. Otherwise
-		// DefaultAzureCredential is used, which is what workload identity needs.
+	if managedIdentityResourceID != "" || accountKey == "" {
+		// A configured managed identity keeps its own credential, even when a
+		// shared key is also set. Otherwise DefaultAzureCredential is used,
+		// which is what workload identity needs.
 		tokenCred, err := NewRefreshingTokenCredential(managedIdentityResourceID, credScope)
 		if err != nil {
 			return nil, errors.E(op, err)

@@ -15,7 +15,7 @@ import (
 // defaultCredentialScope is the scope DefaultAzureCredential uses for Azure
 // Blob when none is configured. An explicit scope keeps working for both the
 // managed identity path and this one.
-const defaultCredentialScope = "https://storage.azure.com/.default"
+const defaultCredentialScope = "https://storage.azure.com/.default" //nolint:gosec // G101: public Azure Storage OAuth scope, not a credential
 
 // tokenCredential is the part of an Azure credential that can mint a token.
 // *azidentity.ManagedIdentityCredential and *azidentity.DefaultAzureCredential

@@ -27,15 +27,16 @@ func WithAzureBlobLock(conf *config.AzureBlobConfig, timeout time.Duration, chec
 		return nil, errors.E(op, err)
 	}
 	var cred azblob.Credential
-	if conf.AccountKey != "" {
+	if conf.ManagedIdentityResourceID == "" && conf.AccountKey != "" {
 		cred, err = azblob.NewSharedKeyCredential(conf.AccountName, conf.AccountKey)
 		if err != nil {
 			return nil, errors.E(op, err)
 		}
 	}
-	if conf.AccountKey == "" {
-		// A configured managed identity keeps its own credential. Otherwise
-		// DefaultAzureCredential is used, which is what workload identity needs.
+	if conf.ManagedIdentityResourceID != "" || conf.AccountKey == "" {
+		// A configured managed identity keeps its own credential, even when a
+		// shared key is also set. Otherwise DefaultAzureCredential is used,
+		// which is what workload identity needs.
 		cred, err = azureblob.NewRefreshingTokenCredential(conf.ManagedIdentityResourceID, conf.CredentialScope)
 		if err != nil {
 			return nil, errors.E(op, err)

@@ -87,6 +87,24 @@ func TestNewKeepsManagedIdentityCredential(t *testing.T) {
 	}
 }
 
+func TestNewPrefersManagedIdentityWhenAccountKeyIsAlsoSet(t *testing.T) {
+	resourceID := "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id"
+	selected := withStubCredential(t, stubTokenCredential{token: "msi-token"})
+
+	_, err := New(&config.AzureBlobConfig{
+		AccountName:               "account",
+		AccountKey:                "a2V5",
+		ContainerName:             "modules",
+		ManagedIdentityResourceID: resourceID,
+	}, time.Second)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	if *selected != resourceID {
+		t.Fatalf("credential resource id = %q, want the managed identity", *selected)
+	}
+}
+
 func TestNewKeepsSharedKeyCredential(t *testing.T) {
 	selected := withStubCredential(t, nil)
 
