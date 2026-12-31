@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/Azure/azure-pipeline-go/pipeline"
-	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
-	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/Azure/azure-storage-blob-go/azblob"
 	"github.com/gomods/athens/pkg/config"
 	"github.com/gomods/athens/pkg/errors"
@@ -32,36 +30,14 @@ const (
 func newBlobStoreClient(accountURL *url.URL, accountName, accountKey, credScope, managedIdentityResourceID, containerName string) (*azureBlobStoreClient, error) {
 	const op errors.Op = "azureblob.newBlobStoreClient"
 	var pipe pipeline.Pipeline
-	if managedIdentityResourceID != "" {
-		msiCred, err := azidentity.NewManagedIdentityCredential(&azidentity.ManagedIdentityCredentialOptions{
-			ID: azidentity.ResourceID(managedIdentityResourceID),
-		})
+	if managedIdentityResourceID != "" || accountKey == "" {
+		// A configured managed identity keeps its own credential, even when a
+		// shared key is also set. Otherwise DefaultAzureCredential is used,
+		// which is what workload identity needs.
+		tokenCred, err := NewRefreshingTokenCredential(managedIdentityResourceID, credScope)
 		if err != nil {
 			return nil, errors.E(op, err)
 		}
-		token, err := msiCred.GetToken(context.Background(), policy.TokenRequestOptions{
-			Scopes: []string{credScope},
-		})
-		if err != nil {
-			return nil, errors.E(op, err)
-		}
-		tokenCred := azblob.NewTokenCredential(token.Token, func(tc azblob.TokenCredential) time.Duration {
-			fmt.Printf("refreshing token started at: %s", time.Now())
-			refreshedToken, err := msiCred.GetToken(context.Background(), policy.TokenRequestOptions{
-				Scopes: []string{credScope},
-			})
-			if err != nil {
-				fmt.Printf("error getting token: %s during token refresh process", err)
-				// token refresh may fail due to transient errors, so we return a non-zero duration
-				// to retry the token refresh after a short delay
-				return time.Minute
-			}
-			tc.SetToken(refreshedToken.Token)
-
-			refreshDuration := time.Until(refreshedToken.ExpiresOn.Add(-TokenRefreshTolerance))
-			fmt.Printf("refresh duration: %s", refreshDuration)
-			return refreshDuration
-		})
 		pipe = azblob.NewPipeline(tokenCred, azblob.PipelineOptions{})
 	}
 	if pipe == nil && accountKey != "" {
@@ -94,9 +70,6 @@ func New(conf *config.AzureBlobConfig, timeout time.Duration) (*Storage, error) 
 	u, err := url.Parse(fmt.Sprintf("https://%s.blob.core.windows.net", conf.AccountName))
 	if err != nil {
 		return nil, errors.E(op, err)
-	}
-	if conf.AccountKey == "" && (conf.ManagedIdentityResourceID == "" || conf.CredentialScope == "") {
-		return nil, errors.E(op, "either account key or managed identity resource id and storage resource must be set")
 	}
 	cl, err := newBlobStoreClient(u, conf.AccountName, conf.AccountKey, conf.CredentialScope, conf.ManagedIdentityResourceID, conf.ContainerName)
 	if err != nil {
